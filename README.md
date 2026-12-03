@@ -10,8 +10,10 @@ research, in the hope of becoming a better programmer... I mean, promptgrammer.
 
 My goal is to use the latest language features in Java to solve this Advent of Code.
 
-Each day's journal entry below compares my solution (`src/Day<N>.java`) with
-Claude's (`src/Day<N>SmartVersion.java`).
+Each puzzle part has two files: mine (`src/Day<N>Part<M>.java`) and Claude's
+(`src/Day<N>Part<M>SmartVersion.java`). In the journal, the **Reflection** in
+each entry is mine. Everything after it (the core idea and the "Mine vs AI"
+comparisons) is written by AI.
 
 ## Requirements
 
@@ -22,154 +24,107 @@ Claude's (`src/Day<N>SmartVersion.java`).
 Run a day's solution from the project root, e.g.:
 
 ```sh
-java src/DayOne.java
+java src/DayOnePartOne.java
 ```
 
 ## Journal
 
-### Day 1: Product of the three most frequent IDs
+### Day 1
+
+#### Part 1: Product of the three most frequent IDs
 
 **Date:** 2026-12-03
 **Answer:** 289762200 (both versions agree)
-**Files:** `src/DayOne.java` (mine), `src/DayOneSmartVersion.java` (AI)
+**Files:** `src/DayOnePartOne.java` (mine), `src/DayOnePartOneSmartVersion.java` (AI)
 
-#### Reflection
+##### Reflection
 
 For Day 1, I understood the problem procedurally and quickly chose to solve it
 with Java streams. I'm sure there are many smarter ways to do this.
 
-#### The core idea
+##### The core idea
 
-Every ID is a 3-digit number (100–995 in my input), so the IDs can be used
-directly as indexes into an `int[1000]`. Counting is then one pass over the
-input (`counts[id]++`). Finding the top three is one more pass over the array,
-keeping only the best three seen so far. Nothing gets sorted, and no number is
-counted more than once.
+The IDs are 3-digit numbers, so they can index an `int[1000]` directly. One pass
+counts them, and one pass over the array keeps the best three.
 
-#### Mine vs AI
+##### Mine vs AI
 
-##### 1. Counting the whole list again for every number (O(n²) vs. O(n))
+**1. Nested counting vs. a frequency table**
 
-Mine:
 ```java
-.distinct()
+// Mine
 .map(n -> new Count(n, numbers.stream().filter(n::equals).count()))
-```
-
-AI:
-```java
-int id = Integer.parseInt(line.strip());
-// ...
+// AI
 counts[id]++;
 ```
 
-For each distinct number, my version streams over the **entire** list again
-to count it. With 2011 numbers and around 900 distinct values, that's roughly
-1.8 million comparisons to do work that one pass can do. The AI version looks
-at each number exactly once. This is called a **frequency table** (or
-counting array). When the keys are small integers, an array index *is* the
-hash. Even staying with streams, the idiomatic way to count in one pass is
-`Collectors.groupingBy(Function.identity(), Collectors.counting())`. When you
-see "count how often each X appears", reach for a frequency table and not a
-nested scan.
+Mine re-scans the whole list for every distinct number (O(n²)). A counting
+array does it in one pass (O(n)). With streams, use
+`groupingBy(identity(), counting())`.
+More: [Counting sort](https://en.wikipedia.org/wiki/Counting_sort),
+[Time complexity](https://en.wikipedia.org/wiki/Time_complexity),
+[`Collectors`](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/stream/Collectors.html)
 
-##### 2. Sorting everything to get the top three (top-k selection)
+**2. Sorting everything vs. top-k selection**
 
-Mine:
 ```java
+// Mine
 .sorted(Comparator.comparingLong(Count::count).reversed())
-.limit(3).toList().stream().map(Count::number)
+.limit(3)
+// AI
+if (top[slot] < 0 || counts[candidate] > counts[top[slot]]) {
 ```
 
-AI:
+Only the best three are needed, so keep three slots as you go instead of
+sorting everything. For a larger k, use a `PriorityQueue` of size k.
+More: [Partial sorting](https://en.wikipedia.org/wiki/Partial_sorting)
+
+**3. Silent tie-breaking vs. failing fast**
+
 ```java
-int[] top = {-1, -1, -1};
-for (int id = 0; id < counts.length; id++) {
-    int candidate = id;
-    for (int slot = 0; slot < top.length && candidate >= 0 && counts[candidate] > 0; slot++) {
-        if (top[slot] < 0 || counts[candidate] > counts[top[slot]]) {
-            int pushedDown = top[slot];
-            top[slot] = candidate;
-            candidate = pushedDown;
-        }
-    }
-}
-```
-
-Sorting puts *every* number in order (O(d log d)) when you only need three of
-them. The AI version keeps a tiny sorted list of three and pushes a weaker ID
-down a slot when a stronger one arrives. That is one pass, O(d). This is
-**top-k selection**. For larger k, the standard tool is a `PriorityQueue`
-used as a min-heap of size k. Also, `.limit(3).toList().stream()` builds a list
-only to stream it again. `.limit(3).map(Count::number)` does the same thing.
-
-##### 3. Ties are broken silently
-
-Mine: if the 3rd and 4th most frequent IDs had the same count, the stable sort
-would keep whichever appeared first in the input. The program would still print
-an answer without saying the top three were ambiguous. (My input has no such
-tie: 793 ×7, 725 ×6, 504 ×6, then 5 for the next IDs.)
-
-AI:
-```java
-int cutoff = counts[top[2]];
-long idsAtOrAboveCutoff = Arrays.stream(counts).filter(c -> c >= cutoff).count();
+// AI
 if (idsAtOrAboveCutoff > 3) {
     throw new IllegalStateException("Tie for third place at count " + cutoff);
 }
 ```
 
-When a problem says "the top three", ask what happens at the boundary. Here
-that means checking whether there's a tie for third place. **Fail fast** with a
-clear error instead of picking one by accident.
+If third and fourth place tied, mine would quietly pick whichever came first in
+the input. My input has no tie (top counts are 7, 6, 6, then 5).
+More: [Fail-fast](https://en.wikipedia.org/wiki/Fail-fast_system)
 
-##### 4. Multiplying in `int` can overflow
+**4. `int` product vs. `long` product**
 
-Mine:
 ```java
+// Mine
 .reduce(1, (subtotal, n) -> subtotal*n);
-```
-
-AI:
-```java
+// AI
 long product = (long) top[0] * top[1] * top[2];
 ```
 
-`reduce(1, ...)` works in `int`. With 3-digit IDs the maximum is
-999³ ≈ 1.0 × 10⁹, which just fits under `Integer.MAX_VALUE` (≈ 2.1 × 10⁹).
-With 4-digit IDs, 9999³ ≈ 10¹² would **overflow silently** and give a wrong,
-possibly negative, number. Use `long` for products. Cast the *first* operand,
-so every multiplication is done in `long`.
+999³ just fits in an `int`, but 4-digit IDs would overflow silently.
+More: [Integer overflow](https://en.wikipedia.org/wiki/Integer_overflow)
 
-##### 5. Wrapper types and a `record` for a temporary pair
+**5. Boxed record vs. primitives**
 
-Mine:
 ```java
+// Mine
 record Count(Integer number, Long count) {}
 ```
 
-AI: no pair type. The array index is the ID and the array value is its count.
+The array index already pairs each ID with its count, so no record is needed.
+Prefer `int`/`long` over `Integer`/`Long`.
+More: [Autoboxing](https://docs.oracle.com/javase/tutorial/java/data/autoboxing.html),
+[Records (JEP 395)](https://openjdk.org/jeps/395)
 
-A `record` is a good tool for naming a pair, but here the array already pairs
-each ID with its count. `Integer` and `Long` are boxed objects. Use `int`
-and `long` in records unless the value really can be `null`.
+### Day 2
 
-#### Takeaways
-
-- **Frequency table / counting array:** one pass, `counts[x]++`, when keys are small integers.
-- **`Collectors.groupingBy(..., Collectors.counting())`:** the one-pass way to count with streams.
-- **Time complexity (O(n²) vs. O(n)):** watch for a stream or loop *inside* a `map` over the same data.
-- **Top-k selection:** keep the best k as you go (or use a `PriorityQueue` of size k) instead of sorting everything.
-- **Boundary cases:** ties at the cut-off and integer overflow. Ask "what's the largest/most awkward input?"
-- **Primitives vs. wrappers:** prefer `int`/`long` over `Integer`/`Long`.
-
-### Day 2: Walking the `roygbv` colour cycle
+#### Part 1: Walking the `roygbv` colour cycle
 
 **Date:** 2026-12-03
 **Answer:** 3337 (both versions agree)
-**Files:** `src/DayTwo.java` (mine), `src/DayTwoSmartVersion.java` (AI)
+**Files:** `src/DayTwoPartOne.java` (mine), `src/DayTwoPartOneSmartVersion.java` (AI)
 
-#### Reflection
+##### Reflection
 
 I struggled with this algorithm for a while, mostly because I didn't understand
 the question. I was a bit distracted, but a day later I got the idea. I didn't
@@ -179,130 +134,83 @@ what I was supposed to do. This has been a good exercise in knowing when to
 change gears when a method or strategy isn't working. Looking forward to
 solving Day 3.
 
-#### The core idea
+##### The core idea
 
-Number the colours `r=0, o=1, y=2, g=3, b=4, v=5`. The head only moves forward,
-so the total distance is just the head's final position on an endless
-`roygbv` tape. That position is `6 × laps + last colour`, and a new lap starts
-whenever the next colour is not later in the cycle than the current one
-(`c_i <= c_{i-1}`). So the answer is `c_n + 6 × (number of wraps)`, and you
-don't need to build the tape at all.
+Number the colours `r=0 … v=5`. The head only moves forward, so the total
+distance is its final position: `last colour + 6 × laps`. A new lap starts
+whenever the next colour is not later in the cycle than the current one.
 
-#### Mine vs AI
+##### Mine vs AI
 
-##### 1. Simulating vs. calculating (modular arithmetic)
+**1. Simulating vs. calculating**
 
-Mine:
 ```java
+// Mine
 String program = "roygbv".repeat(inputAsString.length());
-List<Character> programWayPoints = program.chars().mapToObj(c -> (char) c).toList();
-ListIterator<Character> programHead = programWayPoints.listIterator();
 // ...
-while (programHead.hasNext()) {
-    currentWaypoint = programHead.next();
-    totalDistance++;
-    if (currentWaypoint == nextWaypoint) {
-        break;
-    }
-}
-```
-
-AI:
-```java
-int current = colours.indexOf(c);
-// ...
+while(programHead.hasNext()) {
+// AI
 if (current <= previous) {
     laps++;
 }
-previous = current;
 // ...
 IO.println(previous + 6 * laps);
 ```
 
-My version builds the whole tape and walks it one step at a time. The AI
-version notices that the tape repeats every 6, so position `i` always holds
-colour `i mod 6`. That means it only needs to count laps. When a problem
-repeats or cycles, try to describe it with `mod` before simulating it. The
-simulation does about 6× more work and uses memory in proportion to the input.
+The tape repeats every 6, so position `i` holds colour `i mod 6`. Counting laps
+is enough. Adding up each move's difference cancels out to `last − first`,
+which is where the formula comes from.
+More: [Modular arithmetic](https://en.wikipedia.org/wiki/Modular_arithmetic),
+[Telescoping series](https://en.wikipedia.org/wiki/Telescoping_series)
 
-##### 2. A fixed-size tape hides an off-by-one bug
+**2. Off-by-one at the end of the tape**
 
-Mine:
 ```java
-String program = "roygbv".repeat(inputAsString.length());
-// ...
+// Mine
 programHead.next(); // skip start (this was crucial)
 ```
 
-The tape has `6 × len` cells (indices `0` to `6·len − 1`). Every move takes at
-most 6 steps, so the worst case ends at index `6·len`, one cell past the end.
-That happens when the input is only `r`s (e.g. `rrr`, which should be 18). The
-iterator runs out, the `while` loop exits without a match, and the program
-prints 17. The formula has no tape, so it can't run off the end. Whenever you
-size a buffer from a worst case, check the boundary with the most extreme
-input. "This was crucial" comments are often a sign of an off-by-one nearby.
+The tape's last index is `6·len − 1`, but an all-`r` input needs `6·len`.
+`rrr` should give 18, but mine prints 17. The formula has no tape to run off.
+More: [Off-by-one error](https://en.wikipedia.org/wiki/Off-by-one_error)
 
-##### 3. Boxing characters vs. working with `char` and `int`
+**3. `Character` objects vs. `char` and `int`**
 
-Mine:
 ```java
+// Mine
 List<Character> inputWaypoints = inputAsString.chars().mapToObj(c -> (char) c).toList();
+// AI
+int current = colours.indexOf(c);
 ```
 
-AI:
+`==` on `Character` compares references. It only works because Java caches
+characters below 128. Convert to an `int` early so you can do arithmetic.
+More: [Autoboxing](https://docs.oracle.com/javase/tutorial/java/data/autoboxing.html),
+[JLS 5.1.7 Boxing conversion](https://docs.oracle.com/javase/specs/jls/se25/html/jls-5.html#jls-5.1.7)
+
+**4. Silent wrong answer vs. failing fast**
+
 ```java
-for (char c : input.toCharArray()) {
-    int current = colours.indexOf(c);
-```
-
-`List<Character>` stores every character as an object (**autoboxing**). Also,
-comparing `Character` objects with `==` compares references, not values. It
-only works here because Java caches `Character` objects for values below 128.
-Use primitive `char`/`int` and convert to a number early (`indexOf`), so you
-can do arithmetic on it.
-
-##### 4. Failing silently vs. failing fast
-
-Mine: if the input contained a character outside `roygbv`, the `while` loop
-would run to the end of the tape and quietly produce a wrong answer.
-
-AI:
-```java
+// AI
 if (current < 0) {
     throw new IllegalArgumentException("Unexpected character: " + c);
 }
 ```
 
-**Fail fast:** check your assumptions about the input and stop with an
-explanatory error, instead of producing a wrong number you can't explain.
+An unexpected character makes mine run to the end of the tape and print a
+wrong number.
+More: [Fail-fast](https://en.wikipedia.org/wiki/Fail-fast_system)
 
-##### 5. Reading the file
+**5. Reader and try/catch vs. `Files.readString`**
 
-Mine:
 ```java
-try (var inputReader = new BufferedReader(new FileReader(Path.of("./src/day2.input.txt").toFile()))) {
-    String inputAsString = inputReader.readAllAsString().stripTrailing();
-    // ...
-} catch (IOException e) {
-    throw new RuntimeException(e);
-}
-```
-
-AI:
-```java
+// Mine
+try(var inputReader = new BufferedReader(new FileReader(Path.of("./src/day2.input.txt").toFile()))) {
+// AI
 void main() throws IOException {
     String input = Files.readString(Path.of("./src/day2.input.txt")).strip();
 ```
 
-`Files.readString` does the open, read and close in one call. A `main` method
-can declare `throws IOException`, so you don't need the try/catch that just
-wraps the exception and rethrows it.
-
-#### Takeaways
-
-- **Modular arithmetic:** when something cycles, map it to numbers and use `mod` instead of simulating it.
-- **Telescoping sums:** adding up `(c_i − c_{i−1})` cancels down to `c_n − c_0`. That's how the formula falls out.
-- **Off-by-one / boundary testing:** test the most extreme input against any fixed-size buffer.
-- **Autoboxing and `==` on wrapper types:** prefer primitives, and use `.equals` for objects.
-- **Fail fast:** validate input instead of letting a loop run out silently.
-- **Changing strategy:** if several naive attempts fail, re-read the problem and look for what's being generalised before writing more code.
+One call opens, reads and closes the file, and `main` can declare
+`throws IOException`.
+More: [`Files.readString`](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/nio/file/Files.html#readString(java.nio.file.Path))

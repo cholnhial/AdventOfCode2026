@@ -1,4 +1,4 @@
-// Closed-form version of DayTwo.
+// Closed-form version of DayTwoPartOne.
 //
 // Number the colours r=0, o=1, y=2, g=3, b=4, v=5. The head only moves forward
 // on an endless "roygbv" tape, so the total distance is its final index:

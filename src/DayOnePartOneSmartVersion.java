@@ -1,4 +1,4 @@
-// Counting version of DayOne.
+// Counting version of DayOnePartOne.
 //
 // Every ID is a 3-digit number, so an int[1000] can hold every count. Counting is
 // one pass over the input, and finding the top three is one pass over the array.
