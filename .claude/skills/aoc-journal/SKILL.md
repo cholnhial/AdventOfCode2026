@@ -1,82 +1,84 @@
 ---
 name: aoc-journal
-description: Use when the user asks to write, add or update an Advent of Code journal entry in the README for a given day, or to compare their solution with an AI version to find gaps in their programming knowledge.
+description: Use when the user asks to write, add or update an Advent of Code journal entry in the README for a given day or part, or to compare their solution with an AI version to find gaps in their programming knowledge.
 ---
 
 # Advent of Code Journal
 
-The user keeps a journal in `README.md` with one entry per day. The goal is to
-**find gaps in the user's programming knowledge** by putting their solution
-next to an AI-written version (for example `DayTwo.java` and
-`DayTwoSmartVersion.java`). Write the entry so the user learns something from it,
-not to praise or criticise their solution.
+The user keeps a journal in `README.md` with one entry per puzzle part. Each entry
+puts the user's solution next to an AI-written one, so the user can find gaps
+in their knowledge and follow links to learn more. Keep the AI explainers short.
+The links do the teaching.
+
+## Files
+
+Spell out both the day and the part as words:
+
+- Mine: `src/Day<Word>Part<Word>.java` (e.g. `src/DayTwoPartOne.java`)
+- AI: `src/Day<Word>Part<Word>SmartVersion.java` (e.g. `src/DayTwoPartOneSmartVersion.java`)
+
+If the AI file doesn't exist and the user hasn't asked for one, ask before
+writing it. Never edit the user's solution file.
 
 ## Inputs to gather first
 
 1. **Today's date:** run `date +%Y-%m-%d`. Do not guess it.
-2. **The user's solution:** `src/Day<N>.java`.
-3. **The AI solution:** `src/Day<N>*Version.java`. If it doesn't exist, ask
-   whether to write one first, and don't change the user's file.
-4. **Both outputs:** run both with `java src/<File>.java` and record whether
+2. **Both outputs:** run both files with `java src/<File>.java`. Record whether
    the answers match. If they don't match, tell the user. Don't hide it.
-5. **The user's reflection:** what they struggled with and what they learned,
+3. **The user's reflection:** what they struggled with and what they learned,
    in their own words. If they didn't give one, ask for it. Don't make one up.
 
 ## Where it goes
 
-Under a `## Journal` heading in `README.md`, ordered by day ascending
-(Day One before Day Two, even if Day One is written later). Create the heading
-if it is missing. Never overwrite another day's entry.
+Under `## Journal` in `README.md`, as `### Day <N>` then `#### Part <M>: ...`.
+Order is ascending by day, then part, even if an entry is written later.
+Never overwrite another entry. The README intro already says that everything
+after **Reflection** is AI-written. Keep that sentence if you edit the intro.
 
 ## Entry shape (fill in every part, in this order)
 
 ````markdown
-### Day <N>: <short puzzle summary>
+#### Part <M>: <short puzzle summary>
 
 **Date:** <YYYY-MM-DD from `date`>
 **Answer:** <answer> (both versions agree | versions differ: <how>)
-**Files:** `src/Day<N>.java` (mine), `src/Day<N>...Version.java` (AI)
+**Files:** `src/Day<N>Part<M>.java` (mine), `src/Day<N>Part<M>SmartVersion.java` (AI)
 
-#### Reflection
+##### Reflection
 
-<The user's own reflection, in their voice and first person. Fix only grammar,
+<The user's reflection, in their voice and first person. Fix only grammar,
 spelling and punctuation, using standard technical English. Keep their meaning,
 order and tone. Don't add feelings or lessons they didn't state.>
 
-#### The core idea
+##### The core idea
 
-<2–4 sentences: the key insight of the AI version, explained plainly.>
+<1–2 sentences: the key insight of the AI version.>
 
-#### Mine vs AI
+##### Mine vs AI
 
-<One subsection per difference. Usually 3–5 in total, the biggest knowledge gap first.>
+**<n>. <Mine's approach> vs. <AI's approach>**
 
-##### <N>. <Name of the concept, e.g. "Simulating vs. calculating">
-
-Mine:
 ```java
-<the smallest real excerpt from the user's file that shows the difference>
+// Mine
+<1–3 lines copied from the user's file>
+// AI
+<1–3 lines copied from the AI file>
 ```
 
-AI:
-```java
-<the matching smallest real excerpt from the AI file>
-```
-
-<Why it matters: what the concept is called, what goes wrong or gets better,
-and when to reach for it next time.>
-
-#### Takeaways
-
-- <One bullet per gap: a named concept or API the user can look up.>
+<1–3 short sentences: what the difference is and why it matters. If it's a bug,
+give the input that triggers it.>
+More: [<Concept>](<link>), [<Concept>](<link>)
 ````
 
-## Rules for the comparison
+Write 3–5 numbered differences, biggest knowledge gap first. If one side has
+nothing to show, leave out its comment and its lines.
 
-- Copy snippets **exactly from the files**. Trim them with `// ...`, but don't
-  rewrite them.
-- Name each concept so it can be searched (e.g. "modular arithmetic",
-  "autoboxing", "fail fast", "off-by-one", "telescoping sum").
-- Include any bug or edge case found in the user's version, with the input
-  that triggers it.
-- Write in plain, direct technical English. Short sentences. No filler.
+## Rules
+
+- Copy snippets **exactly from the files**, including spacing. Trim them with
+  `// ...`. Don't rewrite them.
+- Every difference ends with a `More:` line of 1–2 links. Prefer Wikipedia for
+  concepts, Oracle Javadoc (Java 25) for APIs, and OpenJDK JEPs or the JLS for
+  language features. Only use URLs you're sure exist.
+- No takeaways or summary section. The `More:` links replace it.
+- Plain, direct technical English. Short sentences.
