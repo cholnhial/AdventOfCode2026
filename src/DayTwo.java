@@ -1,39 +1,50 @@
 
 void main() {
-    try(var reader = new BufferedReader(new FileReader(Path.of("./src/day2.txt").toFile()));
-        var programReader = new BufferedReader(new FileReader(Path.of("./src/day2.program.txt").toFile()))) {
-        List<Character> wayPoints =  reader.readAllAsString().chars().mapToObj(c -> (char) c).toList();
-        List<Character> program =  programReader.readAllAsString().chars().mapToObj(c -> (char) c).toList();
-        ListIterator<Character> programHead = wayPoints.listIterator();
+    try(var inputReader = new BufferedReader(new FileReader(Path.of("./src/day2.input.txt").toFile()))) {
+
+        String inputAsString =  inputReader.readAllAsString().stripTrailing();
+		List<Character> inputWaypoints =  inputAsString.chars().mapToObj(c -> (char) c).toList();
+		String program = "roygbv".repeat(inputAsString.length());
+		List<Character> programWayPoints =  program.chars().mapToObj(c -> (char) c).toList();
+        ListIterator<Character> programHead = programWayPoints.listIterator();
+		ListIterator<Character> nextWayPointIter = inputWaypoints.listIterator();
+		Character nextWaypoint;
         int totalDistance = 0;
-        int processed = 0;
-        Character currentWayPoint = programHead.next();
-        for (var indicatedWayPoint : program) {
-            boolean shouldSkip = indicatedWayPoint == 'r' && currentWayPoint == 'r';
-            if (shouldSkip) {
-                totalDistance += 6;
-                // skip to next 'r'
-                do {
-                    currentWayPoint = programHead.next();
-                } while (programHead.hasNext() && currentWayPoint != 'r');
-                // finally skip to next segment
-                programHead.next();
-            }
-            while(programHead.hasNext()) {
-                if (currentWayPoint == indicatedWayPoint) {
-                    currentWayPoint = programHead.next(); // advance next
-                    totalDistance++;
-                    break;
-                }
-                if (currentWayPoint != indicatedWayPoint) {
-                    totalDistance++;
-                    currentWayPoint = programHead.next();
-                }
+		Character currentWaypoint = programHead.next();
+		boolean isStart = true;
+		while(programHead.hasNext() && nextWayPointIter.hasNext()) {
+			nextWaypoint = nextWayPointIter.next();
+			if (nextWaypoint == 'r' && currentWaypoint == 'r') {
+				totalDistance += 6;
+				while (programHead.hasNext()) {
+					currentWaypoint = programHead.next();
+					if (currentWaypoint == 'r') {
+						totalDistance++;
+						break;
+					}
+				}
+			}
 
-            }
+			// at start r is the start so doesn't count
+			int read = 1;
+			if (isStart) {
+				read = 0;
+			}
+			while(programHead.hasNext()) {
+				if (Objects.equals(currentWaypoint, nextWaypoint)) {
+					currentWaypoint = programHead.next();
+					break;
+				}
+				read++;
+				currentWaypoint = programHead.next();
+			}
+			totalDistance += read;
 
-        }
-        IO.println("TOTAL DISTANCE: " + totalDistance);
+			if (isStart) {
+				isStart = false;
+			}
+		}
+		IO.println("TOTAL DISTANCE: " + totalDistance);
     } catch (IOException e) {
         throw new RuntimeException(e);
     }
